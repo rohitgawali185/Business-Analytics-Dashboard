@@ -1,0 +1,1098 @@
+import streamlit as st
+import pandas as pd
+import numpy as np
+import os
+import plotly.express as px
+import plotly.graph_objects as go
+
+# =========================================================
+# PAGE CONFIG
+# =========================================================
+
+st.set_page_config(
+    page_title="Sales Analytics | Business Decision System",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# =========================================================
+# PROFESSIONAL CSS
+# =========================================================
+
+st.markdown("""
+<style>
+
+#MainMenu {
+    visibility: hidden;
+}
+
+footer {
+    visibility: hidden;
+}
+
+header {
+    visibility: hidden;
+}
+
+.stApp {
+    background:
+        radial-gradient(circle at 0% 0%, rgba(99,102,241,.08), transparent 28%),
+        radial-gradient(circle at 100% 0%, rgba(14,165,233,.07), transparent 28%),
+        #f6f8fc;
+}
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1500px;
+}
+
+/* MAIN HEADER */
+
+.hero {
+    background: linear-gradient(135deg, #111827, #312e81);
+    padding: 42px 46px;
+    border-radius: 28px;
+    margin-bottom: 25px;
+    box-shadow: 0 24px 60px rgba(15,23,42,.18);
+}
+
+.hero h1 {
+    color: white;
+    font-size: 42px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+.hero p {
+    color: #dbeafe;
+    font-size: 17px;
+    margin: 0;
+}
+
+/* HERO BADGE */
+.hero-badge {
+    display:inline-block;
+    padding:8px 13px;
+    border:1px solid rgba(255,255,255,.16);
+    border-radius:999px;
+    color:#e0e7ff;
+    background:rgba(255,255,255,.08);
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:.9px;
+    margin-bottom:12px;
+}
+
+/* KPI POLISH */
+.kpi:before {
+    content:"";
+    position:absolute;
+    left:0; top:0; width:100%; height:4px;
+    background:linear-gradient(90deg,#4f46e5,#7c3aed,#0ea5e9);
+}
+.kpi {
+    position:relative;
+    overflow:hidden;
+    transition:.2s ease;
+}
+.kpi:hover {
+    transform:translateY(-3px);
+    box-shadow:0 15px 35px rgba(15,23,42,.10);
+}
+
+/* TABS */
+.stTabs [data-baseweb="tab-list"] {
+    gap:6px;
+    padding:6px;
+    border-radius:14px;
+    background:#e9edff;
+}
+.stTabs [data-baseweb="tab"] {
+    border-radius:10px;
+    padding:9px 16px;
+    font-weight:750;
+}
+.stTabs [aria-selected="true"] {
+    background:#fff;
+    color:#312e81;
+    box-shadow:0 4px 14px rgba(15,23,42,.08);
+}
+
+/* KPI SUBTEXT */
+.kpi-sub {
+    color:#64748b;
+    font-size:12px;
+    margin-top:7px;
+}
+
+/* KPI */
+
+.kpi {
+    background: white;
+    border-radius: 18px;
+    padding: 21px;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 8px 25px rgba(15,23,42,.06);
+    min-height: 138px;
+}
+
+.kpi-label {
+    font-size: 13px;
+    color: #6b7280;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+
+.kpi-value {
+    font-size: 29px;
+    font-weight: 800;
+    color: #111827;
+    margin-top: 10px;
+}
+
+/* SECTION */
+
+.section {
+    font-size: 24px;
+    font-weight: 800;
+    color: #111827;
+    margin-top: 28px;
+    margin-bottom: 16px;
+}
+
+/* INSIGHTS */
+
+.insight {
+    background: white;
+    padding: 20px;
+    border-radius: 16px;
+    margin-bottom: 14px;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 5px 16px rgba(0,0,0,0.05);
+}
+
+.insight h4 {
+    margin: 0 0 8px 0;
+    color: #111827;
+}
+
+.insight p {
+    margin: 0;
+    color: #4b5563;
+    line-height: 1.6;
+}
+
+/* SIDEBAR */
+
+section[data-testid="stSidebar"] {
+    background: #111827;
+}
+
+section[data-testid="stSidebar"] * {
+    color: white;
+}
+
+/* FOOTER */
+
+.custom-footer {
+    text-align: center;
+    padding: 35px;
+    margin-top: 40px;
+    color: #6b7280;
+    font-size: 14px;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# =========================================================
+# PATHS
+# =========================================================
+
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
+
+DATA_DIR = os.path.join(PROJECT_ROOT, "data")
+PROCESSED_FILE = os.path.join(
+    DATA_DIR,
+    "sales_data_processed.csv"
+)
+
+os.makedirs(DATA_DIR, exist_ok=True)
+
+
+# =========================================================
+# HEADER
+# =========================================================
+
+st.markdown("""
+<div class="hero">
+<div class="hero-badge">BUSINESS INTELLIGENCE • SALES PERFORMANCE</div>
+<h1>📊 Sales Analytics & Business Decision System</h1>
+<p>
+Transforming raw sales data into actionable business insights,
+performance trends and strategic decisions.
+</p>
+</div>
+""", unsafe_allow_html=True)
+
+
+# =========================================================
+# SIDEBAR
+# =========================================================
+
+st.sidebar.markdown("## 📊 Analytics Control")
+
+st.sidebar.markdown("---")
+
+uploaded_file = st.sidebar.file_uploader(
+    "📤 Upload Sales CSV",
+    type=["csv"]
+)
+
+st.sidebar.markdown("---")
+
+
+# =========================================================
+# DATA CLEANING
+# =========================================================
+
+def clean_columns(df):
+
+    df.columns = (
+        df.columns
+        .astype(str)
+        .str.replace("*", "", regex=False)
+        .str.replace("\\", "", regex=False)
+        .str.strip()
+    )
+
+    return df
+
+
+def process_data(df):
+
+    df = clean_columns(df)
+
+    required = [
+        "Date",
+        "Product",
+        "Region",
+        "Sales",
+        "Profit",
+        "Customers"
+    ]
+
+    missing = [
+        column
+        for column in required
+        if column not in df.columns
+    ]
+
+    if missing:
+
+        st.error(
+            "❌ Missing Columns: "
+            + ", ".join(missing)
+        )
+
+        return None
+
+    df["Date"] = pd.to_datetime(
+        df["Date"],
+        errors="coerce"
+    )
+
+    for column in [
+        "Sales",
+        "Profit",
+        "Customers"
+    ]:
+
+        df[column] = pd.to_numeric(
+            df[column],
+            errors="coerce"
+        )
+
+    df = df.dropna(
+        subset=required
+    )
+
+    # Derived columns
+
+    df["Month"] = df["Date"].dt.month_name()
+
+    df["Month_Number"] = (
+        df["Date"].dt.month
+    )
+
+    df["Quarter"] = (
+        "Q"
+        + df["Date"].dt.quarter.astype(str)
+    )
+
+    df["Weekday"] = (
+        df["Date"].dt.day_name()
+    )
+
+    df["Average_Order_Value"] = np.where(
+        df["Customers"] > 0,
+        df["Sales"] / df["Customers"],
+        0
+    )
+
+    df["Profit_per_Customer"] = np.where(
+        df["Customers"] > 0,
+        df["Profit"] / df["Customers"],
+        0
+    )
+
+    return df
+
+
+# =========================================================
+# LOAD DATA
+# =========================================================
+
+df = None
+
+if uploaded_file:
+
+    try:
+
+        df = pd.read_csv(
+            uploaded_file
+        )
+
+        df = process_data(df)
+
+        if df is not None:
+
+            df.to_csv(
+                PROCESSED_FILE,
+                index=False
+            )
+
+            st.success(
+                f"✅ Dataset uploaded successfully — "
+                f"{len(df):,} records"
+            )
+
+    except Exception as e:
+
+        st.error(
+            f"❌ Error: {e}"
+        )
+
+else:
+
+    if os.path.exists(PROCESSED_FILE):
+
+        try:
+
+            df = pd.read_csv(
+                PROCESSED_FILE
+            )
+
+            df = process_data(df)
+
+            if df is not None:
+
+                st.info(
+                    "📂 Processed dataset loaded automatically."
+                )
+
+        except Exception as e:
+
+            st.error(
+                f"❌ Dataset loading failed: {e}"
+            )
+
+    else:
+
+        st.warning(
+            "⚠️ Please upload your Sales CSV."
+        )
+
+        st.stop()
+
+
+# =========================================================
+# FILTERS
+# =========================================================
+
+st.sidebar.markdown("### 🔎 Filters")
+
+products = sorted(
+    df["Product"].unique()
+)
+
+regions = sorted(
+    df["Region"].unique()
+)
+
+selected_products = st.sidebar.multiselect(
+    "Product",
+    products,
+    default=products
+)
+
+selected_regions = st.sidebar.multiselect(
+    "Region",
+    regions,
+    default=regions
+)
+
+min_date = df["Date"].min().date()
+max_date = df["Date"].max().date()
+
+selected_dates = st.sidebar.date_input(
+    "📅 Date Range",
+    value=(min_date, max_date),
+    min_value=min_date,
+    max_value=max_date
+)
+
+if isinstance(selected_dates, tuple) and len(selected_dates) == 2:
+    start_date, end_date = selected_dates
+else:
+    start_date, end_date = min_date, max_date
+
+filtered_df = df[
+    df["Product"].isin(
+        selected_products
+    )
+    &
+    df["Region"].isin(
+        selected_regions
+    )
+].copy()
+
+
+# =========================================================
+# KPI CALCULATIONS
+# =========================================================
+
+total_sales = filtered_df["Sales"].sum()
+
+total_profit = filtered_df["Profit"].sum()
+
+total_customers = filtered_df["Customers"].sum()
+
+total_orders = len(filtered_df)
+
+profit_margin = (
+    total_profit / total_sales * 100
+    if total_sales > 0
+    else 0
+)
+
+avg_order_value = (
+    total_sales / total_customers
+    if total_customers > 0
+    else 0
+)
+
+
+# =========================================================
+# KPI SECTION
+# =========================================================
+
+st.markdown(
+    '<div class="section">📈 Business Overview</div>',
+    unsafe_allow_html=True
+)
+
+k1, k2, k3, k4, k5 = st.columns(5)
+
+with k1:
+
+    st.markdown(
+        f"""
+        <div class="kpi">
+        <div class="kpi-label">💰 Total Sales</div>
+        <div class="kpi-value">
+        ₹{total_sales:,.0f}
+        </div>
+        <div class="kpi-sub">Revenue generated</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with k2:
+
+    st.markdown(
+        f"""
+        <div class="kpi">
+        <div class="kpi-label">📈 Total Profit</div>
+        <div class="kpi-value">
+        ₹{total_profit:,.0f}
+        </div>
+        <div class="kpi-sub">Business contribution</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with k3:
+
+    st.markdown(
+        f"""
+        <div class="kpi">
+        <div class="kpi-label">👥 Customers</div>
+        <div class="kpi-value">
+        {total_customers:,}
+        </div>
+        <div class="kpi-sub">Customer volume</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with k4:
+
+    st.markdown(
+        f"""
+        <div class="kpi">
+        <div class="kpi-label">📊 Profit Margin</div>
+        <div class="kpi-value">
+        {profit_margin:.2f}%
+        </div>
+        <div class="kpi-sub">Profit / sales</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with k5:
+
+    st.markdown(
+        f"""
+        <div class="kpi">
+        <div class="kpi-label">🧾 Avg Order Value</div>
+        <div class="kpi-value">
+        ₹{avg_order_value:,.0f}
+        </div>
+        <div class="kpi-sub">{total_orders:,} records</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+# =========================================================
+# TABS
+# =========================================================
+
+tab1, tab2, tab3, tab4 = st.tabs(
+    [
+        "📊 Executive Overview",
+        "📦 Product Intelligence",
+        "🌍 Regional Intelligence",
+        "💡 Business Decisions"
+    ]
+)
+
+
+# =========================================================
+# TAB 1
+# =========================================================
+
+with tab1:
+
+    st.markdown(
+        '<div class="section">📈 Sales & Profit Trend</div>',
+        unsafe_allow_html=True
+    )
+
+    daily = (
+        filtered_df
+        .groupby("Date", as_index=False)
+        .agg(
+            Sales=("Sales", "sum"),
+            Profit=("Profit", "sum")
+        )
+    )
+
+    fig = go.Figure()
+
+    fig.add_trace(
+        go.Scatter(
+            x=daily["Date"],
+            y=daily["Sales"],
+            mode="lines",
+            name="Sales",
+            line=dict(width=3)
+        )
+    )
+
+    fig.add_trace(
+        go.Scatter(
+            x=daily["Date"],
+            y=daily["Profit"],
+            mode="lines",
+            name="Profit",
+            line=dict(width=3)
+        )
+    )
+
+    fig.update_layout(
+        height=450,
+        template="plotly_white",
+        hovermode="x unified",
+        margin=dict(
+            l=20,
+            r=20,
+            t=30,
+            b=20
+        )
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    # Monthly chart
+
+    st.markdown(
+        '<div class="section">📅 Monthly Sales Performance</div>',
+        unsafe_allow_html=True
+    )
+
+    monthly = (
+        filtered_df
+        .groupby(
+            ["Month_Number", "Month"],
+            as_index=False
+        )
+        .agg(
+            Sales=("Sales", "sum"),
+            Profit=("Profit", "sum")
+        )
+        .sort_values("Month_Number")
+    )
+
+    fig_month = px.bar(
+        monthly,
+        x="Month",
+        y="Sales",
+        text_auto=".2s",
+        title="Monthly Sales"
+    )
+
+    fig_month.update_layout(
+        template="plotly_white",
+        height=400
+    )
+
+    st.plotly_chart(
+        fig_month,
+        use_container_width=True
+    )
+
+
+# =========================================================
+# TAB 2
+# =========================================================
+
+with tab2:
+
+    st.markdown(
+        '<div class="section">📦 Product Intelligence</div>',
+        unsafe_allow_html=True
+    )
+
+    product_data = (
+        filtered_df
+        .groupby("Product", as_index=False)
+        .agg(
+            Sales=("Sales", "sum"),
+            Profit=("Profit", "sum"),
+            Customers=("Customers", "sum")
+        )
+    )
+
+    p1, p2 = st.columns(2)
+
+    with p1:
+
+        fig = px.bar(
+            product_data,
+            x="Product",
+            y="Sales",
+            text_auto=".2s",
+            title="💰 Sales by Product"
+        )
+
+        fig.update_layout(
+            template="plotly_white"
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+    with p2:
+
+        fig = px.bar(
+            product_data,
+            x="Product",
+            y="Profit",
+            text_auto=".2s",
+            title="📈 Profit by Product"
+        )
+
+        fig.update_layout(
+            template="plotly_white"
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+    fig_pie = px.pie(
+        product_data,
+        names="Product",
+        values="Sales",
+        hole=0.45,
+        title="📊 Sales Distribution"
+    )
+
+    st.plotly_chart(
+        fig_pie,
+        use_container_width=True
+    )
+
+    st.dataframe(
+        product_data,
+        use_container_width=True,
+        hide_index=True
+    )
+
+
+# =========================================================
+# TAB 3
+# =========================================================
+
+with tab3:
+
+    st.markdown(
+        '<div class="section">🌍 Regional Intelligence</div>',
+        unsafe_allow_html=True
+    )
+
+    region_data = (
+        filtered_df
+        .groupby("Region", as_index=False)
+        .agg(
+            Sales=("Sales", "sum"),
+            Profit=("Profit", "sum"),
+            Customers=("Customers", "sum")
+        )
+    )
+
+    r1, r2 = st.columns(2)
+
+    with r1:
+
+        fig = px.bar(
+            region_data,
+            x="Region",
+            y="Sales",
+            text_auto=".2s",
+            title="💰 Sales by Region"
+        )
+
+        fig.update_layout(
+            template="plotly_white"
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+    with r2:
+
+        fig = px.bar(
+            region_data,
+            x="Region",
+            y="Profit",
+            text_auto=".2s",
+            title="📈 Profit by Region"
+        )
+
+        fig.update_layout(
+            template="plotly_white"
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+    fig_scatter = px.scatter(
+        region_data,
+        x="Sales",
+        y="Profit",
+        size="Customers",
+        text="Region",
+        title="🎯 Sales vs Profit — Regional Performance"
+    )
+    fig_scatter.update_traces(textposition="top center")
+    fig_scatter.update_layout(
+        template="plotly_white",
+        height=430,
+        margin=dict(l=20, r=20, t=55, b=20)
+    )
+    st.plotly_chart(
+        fig_scatter,
+        use_container_width=True
+    )
+
+    st.markdown(
+        '<div class="section">🌍 Regional Summary</div>',
+        unsafe_allow_html=True
+    )
+
+    st.dataframe(
+        region_data,
+        use_container_width=True,
+        hide_index=True
+    )
+
+
+# =========================================================
+# TAB 4 — BUSINESS DECISIONS
+# =========================================================
+
+with tab4:
+
+    st.markdown(
+        '<div class="section">💡 Business Decision Center</div>',
+        unsafe_allow_html=True
+    )
+
+    # Product insights
+
+    best_product = (
+        product_data
+        .sort_values(
+            "Sales",
+            ascending=False
+        )
+        .iloc[0]
+    )
+
+    best_profit_product = (
+        product_data
+        .sort_values(
+            "Profit",
+            ascending=False
+        )
+        .iloc[0]
+    )
+
+    # Region insights
+
+    best_region = (
+        region_data
+        .sort_values(
+            "Sales",
+            ascending=False
+        )
+        .iloc[0]
+    )
+
+    best_profit_region = (
+        region_data
+        .sort_values(
+            "Profit",
+            ascending=False
+        )
+        .iloc[0]
+    )
+
+    # Month insight
+
+    monthly_insight = (
+        filtered_df
+        .groupby(
+            ["Month_Number", "Month"],
+            as_index=False
+        )["Sales"]
+        .sum()
+        .sort_values(
+            "Sales",
+            ascending=False
+        )
+    )
+
+    best_month = monthly_insight.iloc[0]
+
+    # -----------------------------------------------------
+
+    st.markdown(
+        f"""
+        <div class="insight">
+
+        <h4>🏆 Best Selling Product</h4>
+
+        <p>
+        <b>{best_product["Product"]}</b>
+        generated the highest sales:
+        <b>₹{best_product["Sales"]:,.0f}</b>.
+        </p>
+
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        f"""
+        <div class="insight">
+
+        <h4>💰 Most Profitable Product</h4>
+
+        <p>
+        <b>{best_profit_product["Product"]}</b>
+        generated the highest profit:
+        <b>₹{best_profit_product["Profit"]:,.0f}</b>.
+        </p>
+
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        f"""
+        <div class="insight">
+
+        <h4>🌍 Strongest Region</h4>
+
+        <p>
+        <b>{best_region["Region"]}</b>
+        generated the highest sales:
+        <b>₹{best_region["Sales"]:,.0f}</b>.
+        </p>
+
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        f"""
+        <div class="insight">
+
+        <h4>📈 Most Profitable Region</h4>
+
+        <p>
+        <b>{best_profit_region["Region"]}</b>
+        generated profit:
+        <b>₹{best_profit_region["Profit"]:,.0f}</b>.
+        </p>
+
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        f"""
+        <div class="insight">
+
+        <h4>📅 Best Performing Month</h4>
+
+        <p>
+        <b>{best_month["Month"]}</b>
+        recorded the highest sales:
+        <b>₹{best_month["Sales"]:,.0f}</b>.
+        </p>
+
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        f"""
+        <div class="insight">
+
+        <h4>🎯 Recommended Business Action</h4>
+
+        <p>
+        Increase marketing focus and inventory availability
+        for <b>{best_product["Product"]}</b>
+        in <b>{best_region["Region"]}</b>.
+        Use regional and product-level performance
+        to optimize future sales strategy.
+        </p>
+
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+# =========================================================
+# DATASET
+# =========================================================
+
+st.markdown(
+    '<div class="section">📋 Dataset Explorer</div>',
+    unsafe_allow_html=True
+)
+
+st.write(
+    f"Showing **{len(filtered_df):,} records** "
+    f"after applying filters."
+)
+
+st.dataframe(
+    filtered_df,
+    use_container_width=True,
+    hide_index=True
+)
+
+
+# =========================================================
+# DOWNLOAD
+# =========================================================
+
+csv_data = filtered_df.to_csv(
+    index=False
+).encode("utf-8")
+
+st.download_button(
+    label="⬇️ Download Filtered Dataset",
+    data=csv_data,
+    file_name="sales_data_processed.csv",
+    mime="text/csv"
+)
+
+
+# =========================================================
+# FOOTER
+# =========================================================
+
+st.markdown("""
+<div class="custom-footer">
+
+<b>📊 Sales Analytics & Business Decision System</b><br>
+
+Built with Python • Pandas • Plotly • Streamlit<br>
+Executive-ready analytics dashboard
+
+</div>
+""", unsafe_allow_html=True)
